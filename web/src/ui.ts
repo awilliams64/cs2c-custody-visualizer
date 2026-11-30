@@ -144,12 +144,25 @@ function focusHtml(k: number): string {
   return html;
 }
 
+/** Threats the ‹ › cycler steps through: those airborne now, or every threat when none is. */
+export function cyclePool(k: number): { pool: number[]; airborne: boolean } {
+  const air = sim.threats.map((_, j) => j).filter(j => !!sim.thrRec[j][k] && !isDestroyed(j, S.t));
+  return air.length ? { pool: air, airborne: true } : { pool: sim.threats.map((_, j) => j), airborne: false };
+}
+function cyclerLabel(k: number): void {
+  const { pool, airborne } = cyclePool(k), f = S.focus, what = airborne ? 'airborne' : 'threats';
+  const at = f && f.kind === 'threat' ? pool.indexOf(f.i) : -1;
+  $('#cyLbl').innerHTML = at >= 0 ? `<b>${sim.threats[f!.i].id}</b> · ${at + 1} of ${pool.length} ${what}` : `${pool.length} ${what} · ‹ › or [ ] to cycle`;
+  $<HTMLButtonElement>('#cyPrev').disabled = $<HTMLButtonElement>('#cyNext').disabled = !pool.length;
+}
+
 /** Refresh the panels. Cheap parts every frame; the rest about twice a second and only when content changes. */
 export function updateUI(k: number, scrubbing: boolean): void {
   $('#clock').textContent = (S.t >= sim.dur && !S.playing ? 'End · ' : '') + 'T+' + fmtT(S.t);
   if (!scrubbing) $<HTMLInputElement>('#scrub').value = String(Math.round(S.t / sim.dur * 1000));
   const now = performance.now(); if (now - lastUI < 450) return; lastUI = now;
 
+  cyclerLabel(k);
   const html = focusHtml(k);
   if (html !== lastFocusHtml) { $('#focus').innerHTML = html; lastFocusHtml = html; }
 

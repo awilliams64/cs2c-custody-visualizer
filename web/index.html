@@ -204,6 +204,11 @@
 </aside>
 
 <aside class="panel" id="right">
+  <div class="cycler" role="group" aria-label="Cycle through threats">
+    <button type="button" id="cyPrev" aria-label="Previous threat" title="Previous threat ( [ )">‹</button>
+    <span id="cyLbl" aria-live="polite">—</span>
+    <button type="button" id="cyNext" aria-label="Next threat" title="Next threat ( ] )">›</button>
+  </div>
   <div class="focus" id="focus"></div>
   <div>
     <div class="list-h">CS2C events <span><span id="feedScope">all threats</span> · <button type="button" class="linkbtn feed-dec" id="feedDec" aria-pressed="false" title="Show only CS2C decisions: tasking, retasks, holds, band switches and custody edges over the baseline rule">Decisions only</button></span></div>

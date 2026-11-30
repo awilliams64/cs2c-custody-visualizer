@@ -47,8 +47,9 @@ The published page is a single self-contained HTML file (`index.html`): open it 
 | Zoom | Scroll or pinch | + / − |
 | Reset view | Double-click | |
 | Play / pause | ⏸ / ▶ button | Space |
+| Next / previous threat | ‹ › above the focus card | ] / [ |
 
-**Orbit Earth / Orbit focus** switches the camera pivot between Earth's center and the selected threat or site. **N↑** levels the view, **Follow** keeps the camera on the focused object, and **↻** loops playback.
+**‹ ›** above the focus card step through the threats that are airborne now, in launch order (every threat before the first launch), and the camera follows the one you land on. **Orbit Earth / Orbit focus** switches the camera pivot between Earth's center and the selected threat or site. **N↑** levels the view, **Follow** keeps the camera on the focused object, and **↻** loops playback.
 
 ## Connecting CS2C (Python)
 
