@@ -22,7 +22,7 @@ import { buildEvents } from './events';
 import { refreshElements } from './catalog';
 import { globeCanvas } from './render';
 import type { Focus, Group, Source } from './types';
-import { buildLists, forceUI, refreshSummary, setSource, updateArchPanel, updateUI } from './ui';
+import { buildLists, forceUI, refreshSummary, toggleDecisionsOnly, setSource, updateArchPanel, updateUI } from './ui';
 
 /* ---------- scenario rebuild ---------- */
 function setFocus(f: NonNullable<Focus>): void {
@@ -118,6 +118,7 @@ $('#focus').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLElement>('[data-kill]');
   if (b && knockOut(+b.dataset.kill!)) { sim.pulses.push({ kind: 'out', s: +b.dataset.kill!, start: performance.now() }); refreshSummary(); forceUI(); scenarioChanged(); }
 });
+$('#feedDec').addEventListener('click', e => { e.stopPropagation(); (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(toggleDecisionsOnly())); });
 $('#feed').addEventListener('click', e => { const it = (e.target as Element).closest<HTMLElement>('[data-j]'); if (it) setFocus({ kind: 'threat', i: +it.dataset.j! }); });
 $('#clearOut').onclick = () => { sim.outages = []; afterOutageChange(); };
 (['foldSites', 'foldThreats'] as const).forEach(id => {

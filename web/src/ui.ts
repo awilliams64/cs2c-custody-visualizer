@@ -22,6 +22,9 @@ const SRC_NOTE: Record<Source, string> = {
 };
 
 let lastUI = 0, lastFocusHtml = '', lastFeedKey = '';
+/** Event feed filter: CS2C decisions only, or every event. */
+let decOnly = false;
+export function toggleDecisionsOnly(): boolean { decOnly = !decOnly; lastFeedKey = ''; lastUI = 0; return decOnly; }
 export const forceUI = () => { lastUI = 0; };
 
 const isLow = (r: StepRec | null) => !!r && !!r.assess && r.assess.priority === 'Low';
@@ -145,16 +148,21 @@ export function updateUI(k: number, scrubbing: boolean): void {
   // event feed: latest 3 events up to now (focused threat only, once the user picks one)
   const fj = S.focus && S.focus.kind === 'threat' && !S.autoFocus ? S.focus.i : -1;
   const evs = [] as typeof sim.events;
-  for (let i = sim.events.length - 1; i >= 0 && evs.length < 3; i--) if (sim.events[i].t <= S.t && (fj < 0 || sim.events[i].j === fj)) evs.push(sim.events[i]);
+  for (let i = sim.events.length - 1; i >= 0 && evs.length < 3; i--) {
+    const e = sim.events[i];
+    if (e.t <= S.t && (fj < 0 || e.j === fj) && (!decOnly || e.dec || e.kind === 'edge-neg')) evs.push(e);
+  }
   $('#feedScope').textContent = fj >= 0 ? sim.threats[fj].id + ' only' : 'all threats';
-  const feedKey = evs.map(e => e.t + '|' + e.j + '|' + e.kind).join(',');
+  const feedKey = MODEL.src + ':' + evs.map(e => e.t + '|' + e.j + '|' + e.kind).join(',');
   if (feedKey !== lastFeedKey) {
-    const isNew = !!lastFeedKey && evs.length > 0 && !lastFeedKey.startsWith(evs[0].t + '|' + evs[0].j);
+    const isNew = !!lastFeedKey && evs.length > 0 && !lastFeedKey.startsWith(MODEL.src + ':' + evs[0].t + '|' + evs[0].j);
     lastFeedKey = feedKey;
     $('#feed').innerHTML = evs.length ? evs.map((e, n) => {
       const th = sim.threats[e.j];
-      return `<button class="ev ev-${e.kind}${n === 0 ? ' fresh' : ''}${n === 0 && isNew ? ' enter' : ''}" data-j="${e.j}"><span class="ev-t">T+${fmtT(e.t)}</span><span class="chip ${th.type}">${th.id}</span><span class="ev-x">${esc(e.text)}</span></button>`;
-    }).join('') : '<div class="ev-empty">Launch watch · CS2C events appear here</div>';
+      const who = e.dec ? `<b class="ev-who">${MODEL.src === 'base' ? 'Baseline' : 'CS2C'}</b> ` : '';
+      const tip = esc((e.dec ? (MODEL.src === 'base' ? 'Baseline ' : 'CS2C ') : '') + e.text + (e.more || e.sub ? '\n' + (e.more || e.sub) : ''));
+      return `<button class="ev ev-${e.kind}${e.dec ? ' dec' : ''}${n === 0 ? ' fresh' : ''}${n === 0 && isNew ? ' enter' : ''}" data-j="${e.j}" title="${tip}"><span class="ev-t">T+${fmtT(e.t)}</span><span class="chip ${th.type}">${th.id}</span><span class="ev-x">${who}${esc(e.text)}</span>${e.sub ? `<span class="ev-sub">${esc(e.sub)}</span>` : ''}</button>`;
+    }).join('') : `<div class="ev-empty">${decOnly ? 'No CS2C decisions yet' : 'Launch watch · CS2C events appear here'}</div>`;
   }
   $('#outLine').hidden = !sim.outages.length;
   $('#outN').textContent = sim.outages.length ? `${sim.outages.length} SV${sim.outages.length > 1 ? 's' : ''} knocked out (${sim.outages.map(o => sim.sats[o.s] ? sim.sats[o.s].id : '?').join(', ')})` : '';

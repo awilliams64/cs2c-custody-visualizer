@@ -98,8 +98,17 @@ export interface Summary {
 }
 
 export type EventKind = 'launch' | 'task' | 'phase' | 'maneuver' | 'priority' | 'retask' | 'retask-out' | 'gap' | 'regain' | 'impact'
+  /* CS2C decisions and baseline comparison */ | 'hold' | 'band' | 'edge' | 'edge-neg'
   /* missile-defense layer */ | 'track' | 'c2' | 'shoot' | 'kill' | 'miss' | 'leak';
-export interface SimEvent { t: number; j: number; kind: EventKind; text: string; sv?: number }
+export interface SimEvent {
+  t: number; j: number; kind: EventKind; text: string; sv?: number;
+  /** A CS2C decision (task, retask, hold, band switch, custody edge over the baseline): text reads after the actor badge. */
+  dec?: boolean;
+  /** Second line: the reasoning (model rationale or simulated cause, score vs runner-up, geometry, baseline pick). */
+  sub?: string;
+  /** Long form of `sub` for the tooltip: names the runner-up and the baseline rule's pick. */
+  more?: string;
+}
 export interface Outage { s: number; t: number }
 export interface Pulse { kind: EventKind | 'sv' | 'out'; s?: number; j?: number; start: number }
 
