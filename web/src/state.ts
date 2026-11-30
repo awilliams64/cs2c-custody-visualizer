@@ -10,7 +10,7 @@ export const S = {
   sys: 'generic', man: 'auto',
   /** Day/night terminator; the scenario starts at page-load UTC. */
   sun: true, epoch: Date.now(),
-  t: 0, playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, speed: 30,
+  t: 0, playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, speed: 10,
   focus: { kind: 'site', i: 0 } as Focus, autoFocus: true, follow: true,
   cam: {
     q: [1, 0, 0, 0] as Quat, d: 60000, pivot: 'earth' as 'earth' | 'focus', T: [0, 0, 0] as Vec3, fov: 18 * D2R,
