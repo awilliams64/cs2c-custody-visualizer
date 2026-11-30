@@ -64,7 +64,7 @@ The visualizer connects to `ws://localhost:8765` (configurable) when you press *
     "reason": "MWIR against Earth; 69° stereo with T2-0602" } ] }
 ```
 - One selection per target you want to task; omit a target to fall back to the baseline rule for that step.
-- `partner` may be `null` (mono custody). Bands and `reason` are optional; `reason` is shown as the CS2C rationale.
+- `partner` may be `null` (mono custody). Bands and `reason` are optional; `reason` is shown as the CS2C rationale in the focus card and on the matching task, retask or band-switch line of the CS2C events feed. Keep it short (it is cut at 240 characters; the feed shows about 80): lead with the deciding factor, e.g. `"handover ahead of E1-0103 limb pass"` or `"MWIR for re-entry heating; 81° stereo"`.
 - A pick holds until the next pick for the same target.
 - The page flags a pick that names an SV that can't see the target ("not in view") or an SV ID that isn't in the constellation.
 
