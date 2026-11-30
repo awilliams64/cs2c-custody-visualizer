@@ -15,7 +15,7 @@ const PHASE_EVT: Partial<Record<Phase, string>> = {
   mid: 'Burnout · RV in midcourse', reentry: 'Re-entry heating begins', glide: 'Pull-up · glide phase', terminal: 'Terminal dive',
 };
 
-type Snap = Pick<StepRec, 'best' | 'partner' | 'bandP' | 'bandQ' | 'phase' | 'status' | 'theta'> & { prio: Priority | null; held: string | null; edge: number };
+type Snap = Pick<StepRec, 'best' | 'partner' | 'bandP' | 'bandQ' | 'phase' | 'status' | 'theta' | 'lit'> & { prio: Priority | null; held: string | null; edge: number };
 const deg = (rad: number) => Math.round(rad * R2D);
 /** Hold state for the snapshot: the passed-over alternative while CS2C is holding, else null. */
 // r.why is the simulated feed's breakdown; it can be stale under other sources, so only read it in sim mode
@@ -24,7 +24,7 @@ const heldKey = (r: StepRec) => { const w = whyOf(r); return w && w.held && w.al
 /** +1 when CS2C has better custody than the baseline rule at this step, -1 when worse, 0 when the same. */
 const edgeOf = (r: StepRec) => MODEL.src === 'base' || (r.assess && r.assess.priority === 'Low') ? 0 : Math.sign(r.status - r.b.status);
 const snap = (r: StepRec): Snap => ({
-  best: r.best, partner: r.partner, bandP: r.bandP, bandQ: r.bandQ, phase: r.phase, status: r.status, theta: r.theta,
+  best: r.best, partner: r.partner, bandP: r.bandP, bandQ: r.bandQ, phase: r.phase, status: r.status, theta: r.theta, lit: r.lit,
   prio: r.assess ? r.assess.priority : null, held: heldKey(r), edge: edgeOf(r),
 });
 const STATUS_TXT = ['no custody', 'mono', 'stereo'];
@@ -71,11 +71,12 @@ export function buildEvents(): void {
       if (!r) { if (prev) { events.push({ t, j, kind: 'impact', text: th.errant ? `Impact in open ocean (${th.impactName})` : `Impact near ${th.target}` }); prev = null; } return; }
       const tasking = () => r.best >= 0 ? `${id(r.best)}${bandTxt(r.bandP)}${r.partner >= 0 ? ` + ${id(r.partner)}${bandTxt(r.bandQ)}` : r.assess && r.assess.priority === 'Low' ? ' (monitor)' : ' (mono)'}` : 'no SV available';
       const fallback = r.picked === 'none' ? 'no CS2C pick, baseline rule used' : null;
+      const blind = r.sunX.length ? `${r.sunX.length} SV${r.sunX.length > 1 ? 's' : ''} sun-blinded` : null;
       const geomTxt = () => whyOf(r)?.monitor ? 'monitor only, impact clear of defended areas' : r.status === 2 ? `${deg(r.theta)}° stereo` : r.status === 1 ? 'mono' : null;
       if (!prev) {
         events.push({ t, j, kind: 'launch', text: `${th.sys ? SYS[th.sys].m.launchTxt + ' · ' : 'Launch detected from '}${th.sys ? 'from ' : ''}${th.siteName} · ${r.vis.length} SVs in view` });
         events.push({ t: t + 0.1, j, kind: 'task', sv: r.best, dec: true, text: `tasks ${tasking()}`,
-          ...sub(fallback, r.reason, !r.reason && geomTxt(), scoreTxt(r), baseTxt(r)) });
+          ...sub(fallback, r.reason, !r.reason && geomTxt(), scoreTxt(r), baseTxt(r), blind) });
         prev = snap(r); return;
       }
       let cause: string | null = null;
@@ -89,6 +90,11 @@ export function buildEvents(): void {
         events.push({ t, j, kind: 'priority', text: priorityText(th, r.assess) });
         cause = r.assess.priority === 'Low' ? 'deprioritized, impact clear of defended areas' : 'priority raised';
       }
+      // lighting changes in midcourse change which band can see a cold RV
+      if (r.lit !== null && prev.lit !== null && r.lit !== prev.lit && phaseClass(r.phase) === 'mid') {
+        events.push({ t, j, kind: 'sun', text: r.lit ? 'RV leaves Earth\'s shadow · sunlit' : 'RV enters Earth\'s shadow' });
+        cause = r.lit ? 'RV now sunlit' : 'RV entered Earth\'s shadow';
+      }
       const lr0 = hgvLatRate(th, t - DT), lr1 = hgvLatRate(th, t);
       if (!th.flight && lr0 && lr1 && Math.sign(lr0) !== Math.sign(lr1) && t - lastMan > 60) { events.push({ t, j, kind: 'maneuver', text: 'Cross-range maneuver detected' }); lastMan = t; }
       // a swap of primary and partner roles is not a retask
@@ -99,13 +105,13 @@ export function buildEvents(): void {
         const p = prev;
         const outHit = [p.best, p.partner].find(s => s >= 0 && isOut(s, t) && !isOut(s, t - DT));
         const left = [p.best, p.partner].find(s => s >= 0 && !r.vis.some(v => v.s === s) && !isOut(s, t));
-        const why = outHit !== undefined ? `${id(outHit)} outage` : left !== undefined ? `${id(left)} leaving view` : cause ? cause
+        const why = outHit !== undefined ? `${id(outHit)} outage` : left !== undefined ? `${id(left)} ${r.sunX.includes(left) ? 'blinded by the Sun' : 'leaving view'}` : cause ? cause
           : t - lastMan <= 40 ? 're-acquire after maneuver'
             : r.status === 2 && p.status !== 2 ? 'stereo pair available' : whyOf(r) ? 'higher overall score' : 'better geometry';
         const geom = r.status === 2 && p.status === 2 && deg(r.theta) !== deg(p.theta) ? `stereo ${deg(p.theta)}°→${deg(r.theta)}°` : geomTxt();
         // CS2C's own rationale, when the picks come from the model, replaces the simulated cause
         events.push({ t, j, kind: outHit !== undefined ? 'retask-out' : 'retask', sv: r.best, dec: true, text: `retasks → ${tasking()}`,
-          ...sub(fallback, r.reason || why, geom, scoreTxt(r), baseTxt(r)) });
+          ...sub(fallback, r.reason || why, geom, scoreTxt(r), baseTxt(r), blind) });
         decided = true;
       } else {
         // same SVs, new band: the band lever on its own
@@ -113,7 +119,7 @@ export function buildEvents(): void {
           const b0 = bandOf(sv, prev!), b1 = bandOf(sv, r);
           if (!b0 || !b1 || b0 === b1) return;
           const v = r.vis.find(x => x.s === sv), pc = phaseClass(r.phase);
-          const fit = v ? `fit ${bandSuit(pc, b0, v.bth).toFixed(1)} → ${bandSuit(pc, b1, v.bth).toFixed(1)} for ${PHASE_LABEL[r.phase].toLowerCase()}${v.bth ? ' against Earth' : ' against space'}` : null;
+          const fit = v ? `fit ${bandSuit(pc, b0, v.bth, v.lit).toFixed(1)} → ${bandSuit(pc, b1, v.bth, v.lit).toFixed(1)} for ${v.lit === null || pc !== 'mid' ? '' : v.lit ? 'sunlit ' : 'shadowed '}${PHASE_LABEL[r.phase].toLowerCase()}${v.bth ? ' against Earth' : ' against space'}` : null;
           events.push({ t, j, kind: 'band', sv, dec: true, text: `switches ${id(sv)} ${b0} → ${b1}`, ...sub(r.reason || cause, fit) });
           decided = true;
         });

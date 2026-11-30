@@ -87,11 +87,19 @@ export const FOV_HALF: Record<Layer, number> = { LEO: 62, FC: 8, MEO: 26, GEO: 9
 /** Bands each layer can collect in; the first is its default. */
 export const LAYER_BANDS: Record<Layer, Band[]> = { LEO: ['SWIR', 'MWIR'], FC: ['MWIR', 'LWIR'], MEO: ['SWIR', 'MWIR'], GEO: ['SWIR', 'MWIR'], HEO: ['SWIR', 'MWIR'] };
 
-/** Band suitability 0..1 by flight phase and background (bth = target seen against Earth, else against space). */
-export function bandSuit(pc: PhaseClass, band: Band, bth: boolean): number {
+/**
+ * Band suitability 0..1 by flight phase, background (bth = target seen against Earth, else against space) and,
+ * in midcourse, lighting (notional). A cold RV is a thermal (LWIR/MWIR) target; in sunlight it also reflects
+ * enough sunlight to show in SWIR, and in Earth's shadow SWIR loses it. lit = null: lighting not modeled.
+ */
+export function bandSuit(pc: PhaseClass, band: Band, bth: boolean, lit: boolean | null = null): number {
   if (pc === 'boost') return { SWIR: 1, MWIR: 0.9, LWIR: 0.3 }[band];
   if (pc === 'reentry') return { SWIR: 0.8, MWIR: 1, LWIR: 0.5 }[band];
-  if (pc === 'mid') return (bth ? { SWIR: 0.15, MWIR: 0.45, LWIR: 0.45 } : { SWIR: 0.25, MWIR: 0.55, LWIR: 1 })[band];
+  if (pc === 'mid') {
+    if (lit === null) return (bth ? { SWIR: 0.15, MWIR: 0.45, LWIR: 0.45 } : { SWIR: 0.25, MWIR: 0.55, LWIR: 1 })[band];
+    if (bth) return (lit ? { SWIR: 0.3, MWIR: 0.45, LWIR: 0.45 } : { SWIR: 0.05, MWIR: 0.45, LWIR: 0.45 })[band];
+    return (lit ? { SWIR: 0.8, MWIR: 0.55, LWIR: 1 } : { SWIR: 0.1, MWIR: 0.55, LWIR: 1 })[band];
+  }
   return (bth ? { SWIR: 0.5, MWIR: 0.9, LWIR: 0.4 } : { SWIR: 0.55, MWIR: 1, LWIR: 0.75 })[band]; // glide / terminal
 }
 

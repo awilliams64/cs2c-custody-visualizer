@@ -1,28 +1,35 @@
 // Sensor access: which SVs can see each target at each time step, plus the baseline geometry rule.
 import { LAYER_BANDS, RANGE, bandSuit, phaseClass } from './config';
-import { DT, MIN_STEREO, RE } from './constants';
+import { DT, MIN_STEREO, RE, SUN_EXCL } from './constants';
 import { assessThreats } from './assess';
 import { allSatPos } from './orbits';
-import { sim } from './state';
+import { S, sim } from './state';
+import { inShadow, sunVec } from './sun';
 import { applySource, saveBaseline } from './tasking';
 import { threatState } from './threats';
 import type { Band, Layer, Phase, PhaseClass, StepRec, Track, Vec3, Vis } from './types';
 import { clamp1, norm } from './vec';
 
-/** Line of sight clear of the Earth and inside the layer's notional range for this phase. */
-function access(sp: Vec3, tp: Vec3, layer: Layer, pc: PhaseClass, s: number): Vis | null {
+const COS_EXCL = Math.cos(SUN_EXCL);
+/**
+ * Line of sight clear of the Earth and inside the layer's notional range for this phase. Returns 'sun' when the
+ * SV would have access but the line of sight points within SUN_EXCL of the Sun (and the Sun is not behind the Earth).
+ */
+function access(sp: Vec3, tp: Vec3, layer: Layer, pc: PhaseClass, s: number, su: Vec3 | null, lit: boolean | null): Vis | 'sun' | null {
   const lim = RANGE[layer][pc]; if (!lim) return null;
   const dx = tp[0] - sp[0], dy = tp[1] - sp[1], dz = tp[2] - sp[2], R = Math.hypot(dx, dy, dz);
   if (R > lim) return null;
   let u = -(sp[0] * dx + sp[1] * dy + sp[2] * dz) / (R * R); u = u < 0 ? 0 : u > 1 ? 1 : u;
   const cx = sp[0] + u * dx, cy = sp[1] + u * dy, cz = sp[2] + u * dz;
   if (Math.hypot(cx, cy, cz) < RE - 0.01) return null;
+  // solar exclusion: looking toward the Sun from an SV that is itself in sunlight
+  if (su && (dx * su[0] + dy * su[1] + dz * su[2]) / R > COS_EXCL && !inShadow(sp, su)) return 'sun';
   const tn = norm(tp), lx = -dx / R, ly = -dy / R, lz = -dz / R;
   const se = (tp[0] * lx + tp[1] * ly + tp[2] * lz) / tn;
   // background: does the line of sight continue past the target into the Earth?
   const ux = dx / R, uy = dy / R, uz = dz / R, bb = tp[0] * ux + tp[1] * uy + tp[2] * uz, cc = tn * tn - RE * RE, disc = bb * bb - cc;
   const bth = disc > 0 && (-bb - Math.sqrt(disc)) > 0;
-  const v: Vis = { s, R, se, lx, ly, lz, bth, rf: 1 - R / Math.min(lim, 45000), band0: 'SWIR', bs0: 0, band: 'SWIR', bs: 0, dw: 0, qg: 0, qd: 0, q: 0 };
+  const v: Vis = { s, R, se, lx, ly, lz, bth, rf: 1 - R / Math.min(lim, 45000), band0: 'SWIR', bs0: 0, band: 'SWIR', bs: 0, dw: 0, qg: 0, qd: 0, q: 0, lit };
   bandsFor(v, layer, pc);
   return v;
 }
@@ -30,14 +37,15 @@ function access(sp: Vec3, tp: Vec3, layer: Layer, pc: PhaseClass, s: number): Vi
 /** Default band and best-fitting band for this SV on this target. */
 function bandsFor(v: Vis, layer: Layer, pc: PhaseClass): void {
   const bs = LAYER_BANDS[layer];
-  v.band0 = bs[0]; v.bs0 = bandSuit(pc, bs[0], v.bth);
+  v.band0 = bs[0]; v.bs0 = bandSuit(pc, bs[0], v.bth, v.lit);
   let bb: Band = bs[0], m = -1;
-  bs.forEach(b => { const s = bandSuit(pc, b, v.bth); if (s > m) { m = s; bb = b; } });
+  bs.forEach(b => { const s = bandSuit(pc, b, v.bth, v.lit); if (s > m) { m = s; bb = b; } });
   v.band = bb; v.bs = m;
 }
 
-function newRec(vis: Vis[], phase: Phase): StepRec {
+function newRec([vis, lit, sunX]: [Vis[], boolean | null, number[]], phase: Phase): StepRec {
   return {
+    lit, sunX,
     vis, vis0: vis, phase, assess: null, best: -1, partner: -1, bestV: null, partnerV: null, theta: 0, status: 0,
     b: { best: -1, partner: -1, theta: 0, status: 0, bestV: null, partnerV: null }, sim: [-1, -1], why: null, shareP: [], shareQ: [],
     picked: 'base', pickInView: true, partnerInView: true, pickId: null, partnerId: null, bandP: null, bandQ: null, bandMode: 'fixed', reason: null,
@@ -50,16 +58,19 @@ export function precompute(): void {
   sim.siteRec = sim.sites.map(() => new Array(sim.nstep).fill(null));
   sim.thrRec = sim.threats.map(() => new Array(sim.nstep).fill(null));
   dwellDone = new WeakSet();
-  const scan = (tp: Vec3, pc: PhaseClass) => {
-    const v: Vis[] = [];
+  let su: Vec3 | null = null;
+  const scan = (tp: Vec3, pc: PhaseClass): [Vis[], boolean | null, number[]] => {
+    const v: Vis[] = [], ex: number[] = [], lit = su ? !inShadow(tp, su) : null;
     for (let i = 0; i < sim.sats.length; i++) {
       sp[0] = buf[i * 3]; sp[1] = buf[i * 3 + 1]; sp[2] = buf[i * 3 + 2];
-      const a = access(sp, tp, sim.sats[i].layer, pc, i); if (a) v.push(a);
+      const a = access(sp, tp, sim.sats[i].layer, pc, i, su, lit);
+      if (a === 'sun') ex.push(i); else if (a) v.push(a);
     }
-    return v;
+    return [v, lit, ex];
   };
   for (let k = 0; k < sim.nstep; k++) {
     const t = k * DT; allSatPos(t, buf);
+    su = S.sunFx ? sunVec(S.epoch + t * 1000) : null;
     sim.sites.forEach((st, j) => { sim.siteRec[j][k] = newRec(scan(st.p, 'boost'), 'watch'); });
     sim.threats.forEach((th, j) => { const ts = threatState(th, t); sim.thrRec[j][k] = ts ? newRec(scan(ts.p, phaseClass(ts.phase)), ts.phase) : null; });
   }

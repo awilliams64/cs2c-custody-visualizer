@@ -331,7 +331,7 @@ export function render(t: number, k: number, dragging: boolean): void {
     if (pl.kind === 'sv' || pl.kind === 'out') { const p = edgeClamp(satScr[pl.s!]); if (!p) return; x = p[0]; y = p[1]; col = pl.kind === 'out' ? C.bad : C.gold; }
     else {
       const st = threatState(sim.threats[pl.j!], t); if (!st || isDestroyed(pl.j!, t)) return; proj(st.p[0], st.p[1], st.p[2], P); if (P[3]) return; x = P[0]; y = P[1];
-      col = ({ launch: C.plume, phase: C.blue, maneuver: C.hgv, gap: C.bad, regain: C.ok, impact: C.muted } as Record<string, string>)[pl.kind] || C.gold;
+      col = ({ sun: C.sun, launch: C.plume, phase: C.blue, maneuver: C.hgv, gap: C.bad, regain: C.ok, impact: C.muted } as Record<string, string>)[pl.kind] || C.gold;
     }
     g.globalAlpha = 0.55 * (1 - f) * (1 - f); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 8 + f * 18, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
   });

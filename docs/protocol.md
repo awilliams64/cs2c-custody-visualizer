@@ -41,6 +41,7 @@ The visualizer connects to `ws://localhost:8765` (configurable) when you press *
                     "nearest_defended": "Guam", "distance_km": 20, "reliable": true,
                     "track_value": 0.64, "type_class": "ballistic missile", "type_weight": 0.75,
                     "location_class": "US territory", "location_weight": 0.85 },
+    "sunlit": false, "sun_excluded": ["T2-0311"],
     "candidates": [ {
       "sv": "E1-0103", "layer": "MEO", "range_km": 7612, "elevation_deg": 64.8, "background": "earth",
       "los": [0.4121, 0.6232, 0.6648], "access_s": 300,
@@ -48,7 +49,9 @@ The visualizer connects to `ws://localhost:8765` (configurable) when you press *
 ```
 - `kind`: `threat` or `site` (launch watch).
 - `phase`: `boost`, `mid`, `reentry`, `glide`, `terminal`, `watch`.
-- `candidates` are only SVs that can see the target now (line of sight clear of the Earth, inside the notional range). Knocked-out SVs are already removed and also listed in `outages`.
+- `candidates` are only SVs that can see the target now (line of sight clear of the Earth, inside the notional range, and not within the notional 30° solar exclusion angle). Knocked-out SVs are already removed and also listed in `outages`.
+- `sunlit` (optional): `true` when the target is in sunlight, `false` in Earth's shadow, `null` when the visualizer's sun effects are off. In midcourse it changes `band_fit`: a sunlit RV shows in SWIR, a shadowed one does not. Python: `target.sunlit`.
+- `sun_excluded` (optional): SVs that would otherwise see the target but are blinded by the Sun at this step. Python: `target.sun_excluded`.
 - `los` is the unit vector from the target to the SV, Earth-fixed. Use it for stereo angles.
 - `access_s` is predicted remaining access from orbit propagation.
 - `background`: `space` (target seen above the horizon) or `earth`.

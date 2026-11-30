@@ -8,3 +8,4 @@ export const FIRST_LAUNCH = 120;   // quiet launch watch before the first launch
 export const HOLD_MIN = 120;       // simulated tasking: minimum hold before a voluntary handover, s
 export const SWITCH_GAIN = 1.2;    // simulated tasking: improvement needed to justify a handover
 export const MIN_STEREO = 15 * D2R;
+export const SUN_EXCL = 30 * D2R;  // notional solar exclusion half-angle: an IR sensor cannot look within this of the Sun

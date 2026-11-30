@@ -163,6 +163,9 @@ $('#archRefresh').onclick = () => {
 };
 refreshElements(false).then(ok => { if (ok && ARCH[S.arch].real) queueRebuild(true); });
 $<HTMLInputElement>('#sun').onchange = e => { S.sun = (e.target as HTMLInputElement).checked; };
+$<HTMLInputElement>('#sunFx').onchange = e => { S.sunFx = (e.target as HTMLInputElement).checked; queueRebuild(true); };
+$<HTMLInputElement>('#epoch').onchange = e => { const v = Date.parse((e.target as HTMLInputElement).value + 'Z'); if (!isNaN(v)) { S.epoch = v; queueRebuild(false); } };
+$('#epochNow').onclick = () => { S.epoch = Math.floor(Date.now() / 60000) * 60000; queueRebuild(false); };
 /* light / dark: follows the system until the user picks one */
 const applyTheme = (v: string | null) => { if (v) document.documentElement.setAttribute('data-theme', v); else document.documentElement.removeAttribute('data-theme'); };
 try { applyTheme(localStorage.getItem('cs2c-theme')); } catch { /* storage unavailable */ }

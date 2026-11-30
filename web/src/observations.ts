@@ -24,6 +24,8 @@ function targetObs(name: string, kind: 'site' | 'threat', r: StepRec, pos: [numb
   const pc = phaseClass(r.phase);
   return {
     target: name, kind, phase: r.phase, lat: r3(pos[0]), lon: r3(pos[1]), alt_km: r1(Math.max(0, pos[2])),
+    // lighting: null when sun effects are off; SVs blinded by solar exclusion are listed, not offered as candidates
+    sunlit: r.lit, sun_excluded: r.sunX.map(s => sim.sats[s].id),
     // visualizer's notional IPP assessment; CS2C may use it or apply its own prioritization
     ...(r.assess ? { assessment: { priority: r.assess.priority, ipp_lat: r3(r.assess.ippLat), ipp_lon: r3(r.assess.ippLon), radius_km: Math.round(r.assess.radiusKm),
       along_km: Math.round(r.assess.alongKm), cross_km: Math.round(r.assess.crossKm), heading_deg: Math.round(r.assess.headingDeg),
@@ -37,7 +39,7 @@ function targetObs(name: string, kind: 'site' | 'threat', r: StepRec, pos: [numb
         background: v.bth ? 'earth' : 'space',
         los: [r4(v.lx), r4(v.ly), r4(v.lz)],          // unit vector, target -> SV, Earth-fixed
         access_s: v.dw,                                 // predicted remaining access from orbit propagation
-        band_fit: Object.fromEntries(LAYER_BANDS[sv.layer].map(b => [b, bandSuit(pc, b, v.bth)])),
+        band_fit: Object.fromEntries(LAYER_BANDS[sv.layer].map(b => [b, bandSuit(pc, b, v.bth, v.lit)])),
       };
     }),
   };

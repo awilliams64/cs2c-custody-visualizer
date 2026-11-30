@@ -2,14 +2,21 @@
 import { D2R } from './constants';
 import type { Focus, Group, ModelFeed, Outage, Pulse, Quat, Sat, SimEvent, Site, Source, StepStat, Summary, Threat, Track, Vec3 } from './types';
 
+function startEpoch(): number {
+  try { const q = new URLSearchParams(location.search).get('t'); const v = q ? Date.parse(q) : NaN; if (!isNaN(v)) return v; } catch { /* no location */ }
+  return Math.floor(Date.now() / 60000) * 60000;
+}
+
 export const S = {
   region: 'nk', salvo: 10, mix: 'mixed', arch: 't2',
   layers: { LEO: true, MEO: true, GEO: true, HEO: true } as Record<Group, boolean>,
   rings: true, allLos: false, loop: true, errant: true,
   /** Threat system for HGV threats ('generic' = the built-in glide model) and maneuver ('auto' = the system's default). */
   sys: 'generic', man: 'auto',
-  /** Day/night terminator; the scenario starts at page-load UTC. */
-  sun: true, epoch: Date.now(),
+  /** Day/night terminator (display). sunFx: solar exclusion and target lighting in the sensor model. */
+  sun: true, sunFx: true,
+  /** Scenario start (UTC ms): ?t=2026-11-30T18:00Z in the address pins it for repeatable demos, else page load to the minute. */
+  epoch: startEpoch(),
   t: 0, playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, speed: 10,
   focus: { kind: 'site', i: 0 } as Focus, autoFocus: true, follow: true,
   cam: {

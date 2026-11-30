@@ -41,6 +41,11 @@ class Target:
     #: Visualizer's notional IPP assessment (threats only): priority High/Medium/Low, ipp_lat, ipp_lon,
     #: radius_km, along_km, cross_km, heading_deg (uncertainty ellipse), nearest_defended, distance_km, reliable. CS2C may use it or apply its own prioritization.
     assessment: Optional[Dict[str, Any]] = None
+    #: Target lighting: True sunlit, False in Earth's shadow, None when the visualizer's sun effects are off.
+    #: In midcourse it changes band_fit (a sunlit RV shows in SWIR; a shadowed one does not).
+    sunlit: Optional[bool] = None
+    #: SVs that would have access but look within the solar exclusion angle; they are not offered as candidates.
+    sun_excluded: List[str] = field(default_factory=list)
 
     @property
     def priority(self) -> str:
@@ -56,7 +61,9 @@ class Target:
         return cls(target=str(d["target"]), kind=str(d.get("kind", "threat")), phase=str(d.get("phase", "")),
                    lat=float(d.get("lat", 0)), lon=float(d.get("lon", 0)), alt_km=float(d.get("alt_km", 0)),
                    candidates=[Candidate.from_dict(c) for c in d.get("candidates", [])],
-                   assessment=d.get("assessment"))
+                   assessment=d.get("assessment"),
+                   sunlit=None if d.get("sunlit") is None else bool(d.get("sunlit")),
+                   sun_excluded=[str(x) for x in d.get("sun_excluded", [])])
 
 
 @dataclass

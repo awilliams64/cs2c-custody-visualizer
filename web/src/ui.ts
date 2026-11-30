@@ -67,7 +67,8 @@ function rationale(r: StepRec, st: ThreatState | null): string {
     out.push('stereo pair released to higher-priority threats');
     return out.join(' · ');
   }
-  out.push(pc === 'boost' ? `${b} on the boost plume` : pc === 'mid' ? (B.bth ? `${b} against an Earth background` : `${b} on a cold RV against space`)
+  const lit = B.lit === null ? '' : B.lit ? 'sunlit ' : 'shadowed ';
+  out.push(pc === 'boost' ? `${b} on the boost plume` : pc === 'mid' ? (B.bth ? `${b} on a ${lit}RV against an Earth background` : `${b} on a ${lit || 'cold '}RV against space`)
     : pc === 'reentry' ? `${b} on re-entry heating` : `${b} on the glide body's heating` + (B.bth ? ' against Earth' : ' against space'));
   out.push(w.mono ? 'mono only: no partner gives 15°+ separation' : `${Math.round(w.th * R2D / 5) * 5}° stereo with ${sim.sats[r.partner].id}${r.bandQ ? ' (' + r.bandQ + ')' : ''}`);
   out.push(`${minutes(B.dw, '10+ min', 'under a minute')} of access left`);
@@ -124,6 +125,7 @@ function focusHtml(k: number): string {
     <dt>Remaining dwell</dt><dd>${B ? minutes(B.dw, '> 10 min', '< 1 min') : '—'}</dd>
     <dt>Stereo partner</dt><dd class="pair"><b>${ps ? ps.id : esc(r.partnerId || '—')}</b>${ps ? ` · ${LAYER_NAME[ps.layer]}` : ''} ${r.partner !== -1 || r.partnerId ? bandHtml(r.bandQ) : ''}${!r.partnerInView ? ' <span class="warn">not in view</span>' : ''}</dd>
     <dt>Background</dt><dd>${B ? (B.bth ? 'Earth' : 'Space') : '—'}</dd>
+    ${r.lit !== null ? `<dt>Lighting</dt><dd>${r.lit ? 'Sunlit' : 'Earth\'s shadow'}${r.sunX.length ? ` · <span class="warn">${r.sunX.length} SV${r.sunX.length > 1 ? 's' : ''} sun-blinded</span>` : ''}</dd>` : ''}
     <dt>Band tasking</dt><dd>${({ fixed: 'fixed default', opt: 'optimized', model: 'CS2C' } as const)[r.bandMode]}</dd>
     ${isT ? `<dt>Shared FOV</dt><dd>${r.picked === 'sim' ? shareTxt(r) : '—'}</dd>` : ''}
     <dt>Stereo angle</dt><dd>${r.status === 2 ? Math.round(r.theta * R2D / 5) * 5 + '°' : r.status === 1 ? 'mono · no range' : '—'}</dd>
@@ -200,13 +202,15 @@ export function buildLists(onFocus: (f: NonNullable<Focus>) => void): void {
 
 /** Architecture note and per-layer SV counts in the Sensor architecture section. */
 export function updateArchPanel(): void {
+  $<HTMLInputElement>('#epoch').value = new Date(S.epoch).toISOString().slice(0, 16);
+  $('#epochNote').textContent = `T+00:00 = ${new Date(S.epoch).toISOString().slice(0, 16).replace('T', ' ')} UTC · link with ?t=${new Date(S.epoch).toISOString().slice(0, 16)}Z to repeat this run`;
   $('#archNote').innerHTML = ARCH[S.arch].note;
   const real = !!ARCH[S.arch].real;
   $('#archSrc').hidden = $('#archRefresh').hidden = !real;
   if (real) {
     const ages = sim.sats.filter(s => s.kind === 'r' && !s.notional).map(s => (S.epoch - (s as { epoch: number }).epoch) / 864e5);
     const oldest = ages.length ? Math.max(...ages) : 0;
-    $('#archSrc').innerHTML = `Elements: ${esc(catalogSrc.text)}${ages.length ? ` · oldest ${oldest < 1 ? Math.round(oldest * 24) + ' h' : Math.round(oldest) + ' d'}` : ''}<br>T+00:00 = ${new Date(S.epoch).toISOString().slice(0, 16).replace('T', ' ')} UTC (page load)`;
+    $('#archSrc').innerHTML = `Elements: ${esc(catalogSrc.text)}${ages.length ? ` · oldest ${oldest < 1 ? Math.round(oldest * 24) + ' h' : Math.round(oldest) + ' d'}` : ''}`;
   }
   (Object.keys(S.layers) as (keyof typeof S.layers)[]).forEach(l => {
     const sm = document.querySelector(`#ly-${l}~small`);
