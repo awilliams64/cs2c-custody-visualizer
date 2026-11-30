@@ -22,7 +22,7 @@ import { buildEvents } from './events';
 import { refreshElements } from './catalog';
 import { globeCanvas } from './render';
 import type { Focus, Group, Source } from './types';
-import { buildLists, forceUI, refreshSummary, toggleDecisionsOnly, setSource, updateArchPanel, updateUI } from './ui';
+import { buildLists, cyclePool, forceUI, refreshSummary, toggleDecisionsOnly, setSource, updateArchPanel, updateUI } from './ui';
 
 /* ---------- scenario rebuild ---------- */
 function setFocus(f: NonNullable<Focus>): void {
@@ -119,6 +119,22 @@ $('#focus').addEventListener('click', e => {
   if (b && knockOut(+b.dataset.kill!)) { sim.pulses.push({ kind: 'out', s: +b.dataset.kill!, start: performance.now() }); refreshSummary(); forceUI(); scenarioChanged(); }
 });
 $('#feedDec').addEventListener('click', e => { e.stopPropagation(); (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(toggleDecisionsOnly())); });
+/* step through threats without finding them on the globe: airborne ones in launch order, wrapping around */
+function cycleTarget(dir: 1 | -1): void {
+  const { pool } = cyclePool(stepAt(S.t)); if (!pool.length) return;
+  const f = S.focus, cur = f && f.kind === 'threat' ? f.i : null, at = cur !== null ? pool.indexOf(cur) : -1;
+  let next: number;
+  if (at >= 0) next = pool[(at + dir + pool.length) % pool.length];
+  else if (cur !== null) next = dir > 0 ? (pool.find(j => j > cur) ?? pool[0]) : ([...pool].reverse().find(j => j < cur) ?? pool[pool.length - 1]);
+  else next = dir > 0 ? pool[0] : pool[pool.length - 1];
+  setFocus({ kind: 'threat', i: next });
+}
+$('#cyPrev').onclick = () => cycleTarget(-1);
+$('#cyNext').onclick = () => cycleTarget(1);
+window.addEventListener('keydown', e => {
+  if ((e.target as Element | null)?.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ']') { e.preventDefault(); cycleTarget(1); } else if (e.key === '[') { e.preventDefault(); cycleTarget(-1); }
+});
 $('#feed').addEventListener('click', e => { const it = (e.target as Element).closest<HTMLElement>('[data-j]'); if (it) setFocus({ kind: 'threat', i: +it.dataset.j! }); });
 $('#clearOut').onclick = () => { sim.outages = []; afterOutageChange(); };
 (['foldSites', 'foldThreats'] as const).forEach(id => {
