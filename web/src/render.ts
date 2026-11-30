@@ -215,27 +215,24 @@ export function render(t: number, k: number, dragging: boolean): void {
     label(g, s.name, P[0] + 7, P[1] - 6, C.muted, 10);
     hits.push({ x: P[0], y: P[1], f: { kind: 'site', i: j } });
   });
-  // threat paths and aimpoints
+  // threat paths: only the track flown so far. The future path and true aimpoint are not known to the sensors,
+  // so they are not drawn; the estimate is the IPP and its uncertainty ellipse. The aimpoint appears at impact.
   sim.threats.forEach((th, j) => {
     if (t < th.tL) return;
     const col = th.type === 'B' ? C.bal : C.hgv, foc = !!S.focus && S.focus.kind === 'threat' && S.focus.i === j;
     const tk = killedAt(j), dead = tk !== null && t >= tk, tDraw = dead ? tk! : t;
     const cutoff = Math.min(th.path.length - 1, Math.floor((tDraw - th.tL) / 5));
     g.lineWidth = foc ? 2 : 1.3; g.strokeStyle = col;
-    for (let pass = 0; pass < (dead ? 1 : 2); pass++) {
-      g.globalAlpha = pass ? 0.3 : (foc ? 1 : 0.8); g.setLineDash(pass ? [3, 4] : []); g.beginPath(); let pen = false;
-      const from = pass ? cutoff : 0, to = pass ? th.path.length - 1 : cutoff;
-      for (let i = from; i <= to; i++) { const q = th.path[i]; proj(q[0], q[1], q[2], P); if (!P[3]) { if (pen) g.lineTo(P[0], P[1]); else g.moveTo(P[0], P[1]); pen = true; } else pen = false; }
-      if (!pass && tDraw < th.tEnd) { const st = threatState(th, tDraw); if (st) { proj(st.p[0], st.p[1], st.p[2], P); if (!P[3]) g.lineTo(P[0], P[1]); } }
-      g.stroke();
-    }
-    g.setLineDash([]); g.globalAlpha = 1;
+    g.globalAlpha = foc ? 1 : 0.8; g.beginPath(); let pen = false;
+    for (let i = 0; i <= cutoff; i++) { const q = th.path[i]; proj(q[0], q[1], q[2], P); if (!P[3]) { if (pen) g.lineTo(P[0], P[1]); else g.moveTo(P[0], P[1]); pen = true; } else pen = false; }
+    if (tDraw < th.tEnd) { const st = threatState(th, tDraw); if (st) { proj(st.p[0], st.p[1], st.p[2], P); if (!P[3]) g.lineTo(P[0], P[1]); } }
+    g.stroke(); g.globalAlpha = 1;
+    if (dead || t < th.tEnd) return;
     const ip = th.path[th.path.length - 1]; proj(ip[0], ip[1], ip[2], P);
     if (!P[3]) {
       g.strokeStyle = col; g.lineWidth = 1.4; g.beginPath();
       g.moveTo(P[0] - 4, P[1] - 4); g.lineTo(P[0] + 4, P[1] + 4); g.moveTo(P[0] + 4, P[1] - 4); g.lineTo(P[0] - 4, P[1] + 4); g.stroke();
-      const rr = sim.thrRec[j][k], cleared = !th.errant || t >= th.tEnd || (!!rr && !!rr.assess && rr.assess.priority === 'Low');
-      if ((foc || t >= th.tEnd) && cleared) label(g, th.errant ? th.impactName : th.target, P[0] + 7, P[1] + 12, C.muted, 10);
+      label(g, th.errant ? th.impactName : th.target, P[0] + 7, P[1] + 12, C.muted, 10);
     }
   });
   drawLos(rec, fp, true);

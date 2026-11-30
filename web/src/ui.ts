@@ -1,7 +1,7 @@
 // Side panels: focus card with the "why" breakdown, event feed, site and threat lists, summary.
 import { drawChart, drawChartCursor, drawStrips } from './chart';
 import { ARCH, LAYER_NAME, LAYER_SHORT, PHASE_LABEL, phaseClass } from './config';
-import { R2D } from './constants';
+import { DT, R2D } from './constants';
 import { $ } from './dom';
 import { esc, fmtDur, fmtN, fmtT } from './format';
 import { focusRec } from './render';
@@ -9,7 +9,7 @@ import { MODEL, S, sim } from './state';
 import { applySource, fileStatusText } from './tasking';
 import { threatState } from './threats';
 import { MANEUVERS, PROFILE_LABEL, SYS } from './systems';
-import { defenseHtml, isDestroyed, refreshDefensePanel } from './mda';
+import { defenseHtml, isDestroyed, killedAt, refreshDefensePanel } from './mda';
 import { catalogSrc } from './catalog';
 import type { Band, Focus, Source, StepRec, Threat, ThreatState, Vis } from './types';
 
@@ -38,9 +38,15 @@ function valueHtml(r: StepRec): string {
   return `<span class="prio p-${a.priority}">${a.value.toFixed(2)}</span> <span class="src-tag">${a.typeClass} ${a.typeWeight.toFixed(2)} × ${a.locClass} ${a.locWeight.toFixed(2)}</span>`;
 }
 /** Where a threat is going, as far as the assessment can tell: errant RVs read "IPP refining" until cleared. */
+/** Where the threat is headed, as far as the sensors know: the IPP estimate in flight, the truth only after impact. */
 function dest(th: Threat, r: StepRec | null): string {
-  if (!th.errant) return th.target;
-  return isLow(r) || S.t >= th.tEnd ? `open ocean (${th.impactName})` : 'IPP refining';
+  const j = sim.threats.indexOf(th), killed = isDestroyed(j, S.t);
+  if (S.t >= th.tEnd && !killed) return th.errant ? `open ocean (${th.impactName})` : th.target;
+  // a destroyed threat never reveals its aimpoint: keep the last estimate before the kill
+  if (killed) { const kk = Math.min(sim.thrRec[j].length - 1, Math.floor((killedAt(j) ?? S.t) / DT)); for (let k = kk; k >= 0; k--) { const q = sim.thrRec[j][k]; if (q && q.assess) { r = q; break; } } }
+  if (!r || !r.assess) return 'IPP pending';
+  if (isLow(r)) return 'open ocean (predicted)';
+  return r.assess.reliable ? `IPP near ${r.assess.nearest}` : 'IPP refining';
 }
 const round = (km: number, to: number) => fmtN(Math.round(km / to) * to);
 function ippText(th: Threat, r: StepRec): string {
@@ -105,7 +111,7 @@ function focusHtml(k: number): string {
   const isT = f.kind === 'threat', th = isT ? sim.threats[f.i] : null, site = isT ? null : sim.sites[f.i];
   const st = th ? threatState(th, S.t) : null;
   const chip = th ? `<span class="chip ${th.type}">${th.id}</span>` : '<span class="chip S">SITE</span>';
-  const title = th ? `${th.type === 'B' ? 'Ballistic RV' : th.sys ? `${SYS[th.sys].name} <span class="src-tag">${PROFILE_LABEL[SYS[th.sys].m.profile]}</span>` : 'Hypersonic glide vehicle'}<small>${th.siteName} → ${dest(th, r)}${th.errant && !isLow(r) && S.t < th.tEnd ? '' : ` · ${fmtN(th.D)} km`}</small>`
+  const title = th ? `${th.type === 'B' ? 'Ballistic RV' : th.sys ? `${SYS[th.sys].name} <span class="src-tag">${PROFILE_LABEL[SYS[th.sys].m.profile]}</span>` : 'Hypersonic glide vehicle'}<small>${th.siteName} → ${dest(th, r)}${S.t >= th.tEnd && !isDestroyed(f.i, S.t) ? ` · ${fmtN(th.D)} km` : ''}</small>`
     : `${site!.name}<small>Launch watch · ${site!.lat.toFixed(2)}°, ${site!.lon.toFixed(2)}°</small>`;
   const dead = !!th && isDestroyed(f.i, S.t);
   let html = `<div class="fh">${chip}<div class="name">${title}</div>${dead ? '<span class="pill sk">Destroyed</span>' : pill(r, th)}</div>`;
