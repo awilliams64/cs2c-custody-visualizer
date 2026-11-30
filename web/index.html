@@ -88,6 +88,11 @@
       <label><input type="checkbox" id="alllos"> LOS for all threats</label>
       <label><input type="checkbox" id="sun" checked> Day / night</label>
     </div>
+    <div class="lbl">Sun</div>
+    <label class="chk"><input type="checkbox" id="sunFx" checked> Solar exclusion and target lighting <span style="color:var(--muted);font-size:10.5px">(sensor model)</span></label>
+    <div class="lbl">Scenario start <span style="text-transform:none;letter-spacing:0">UTC · sets the Sun and real-satellite positions</span></div>
+    <div class="liverow"><input type="datetime-local" id="epoch" step="60" aria-label="Scenario start, UTC"><button class="copy" id="epochNow">Now</button></div>
+    <p class="arch-note" id="epochNote"></p>
   </details>
 
   <details class="sec" id="cs2c" open>

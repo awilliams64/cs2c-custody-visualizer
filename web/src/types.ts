@@ -46,6 +46,8 @@ export interface Vis {
   s: number; R: number; se: number; lx: number; ly: number; lz: number; bth: boolean; rf: number;
   band0: Band; bs0: number; band: Band; bs: number;
   dw: number; qg: number; qd: number; q: number;
+  /** Target lighting at this step: true sunlit, false in Earth's shadow, null when sun effects are off. */
+  lit: boolean | null;
 }
 
 export interface WhyParts { geo: number; dwell: number; band: number; fc: number; cont: number; share: number }
@@ -84,6 +86,8 @@ export interface StepRec {
   pickInView: boolean; partnerInView: boolean; pickId: string | null; partnerId: string | null;
   bandP: Band | null; bandQ: Band | null; bandMode: 'fixed' | 'opt' | 'model';
   reason: string | null;
+  /** Target lighting (see Vis.lit) and SVs that would have access but are blinded by the Sun (solar exclusion). */
+  lit: boolean | null; sunX: number[];
 }
 export type Track = (StepRec | null)[];
 
@@ -99,6 +103,7 @@ export interface Summary {
 
 export type EventKind = 'launch' | 'task' | 'phase' | 'maneuver' | 'priority' | 'retask' | 'retask-out' | 'gap' | 'regain' | 'impact'
   /* CS2C decisions and baseline comparison */ | 'hold' | 'band' | 'edge' | 'edge-neg'
+  /* target enters or leaves Earth's shadow */ | 'sun'
   /* missile-defense layer */ | 'track' | 'c2' | 'shoot' | 'kill' | 'miss' | 'leak';
 export interface SimEvent {
   t: number; j: number; kind: EventKind; text: string; sv?: number;

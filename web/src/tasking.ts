@@ -209,7 +209,7 @@ export function computeStats(): void {
       if (low) { demoted.add(j); if (MODEL.src === 'sim') freed += (2 - (r.best >= 0 && !r.shareP.length ? 1 : 0)) * DT / 60; }
       else { actPrio++; if (r.status === 2) st2Prio++; }
       const pc = phaseClass(r.phase);
-      if (r.bestV && r.bandP && r.b.bestV) { fit += bandSuit(pc, r.bandP, r.bestV.bth); fit0 += r.b.bestV.bs0; nfit++; }
+      if (r.bestV && r.bandP && r.b.bestV) { fit += bandSuit(pc, r.bandP, r.bestV.bth, r.bestV.lit); fit0 += r.b.bestV.bs0; nfit++; }
       const g = gapRuns[j]; if (r.status === 0) { g.cur += DT; g.any = true; g.max = Math.max(g.max, g.cur); } else g.cur = 0;
     });
     sim.stats.push(n ? { n, min: mn, max: mx, avg: sm / n, c } : null);

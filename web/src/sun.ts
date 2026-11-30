@@ -9,3 +9,16 @@ export function subsolar(ms: number): [number, number] {
   const lon = ((((ra - gmst) / D2R) % 360) + 540) % 360 - 180;
   return [dec / D2R, lon];
 }
+
+/** Unit vector toward the Sun in the Earth-fixed frame used by the sim (x at 0°E, z north). */
+export function sunVec(ms: number): [number, number, number] {
+  const [la, lo] = subsolar(ms), a = la * D2R, b = lo * D2R;
+  return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)];
+}
+const RE_KM = 6371;
+/** True when point p (km, Earth-fixed) is in Earth's shadow (cylindrical umbra; atmosphere ignored). */
+export function inShadow(p: ArrayLike<number>, su: ArrayLike<number>): boolean {
+  const d = p[0] * su[0] + p[1] * su[1] + p[2] * su[2];
+  if (d > 0) return false;
+  return p[0] * p[0] + p[1] * p[1] + p[2] * p[2] - d * d < RE_KM * RE_KM;
+}

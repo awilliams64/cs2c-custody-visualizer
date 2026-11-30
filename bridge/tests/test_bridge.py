@@ -100,3 +100,11 @@ def test_track_value_defaults_and_reads_assessment():
     assert t.track_value == 1.0
     obs = dict(OBS); obs["targets"] = [dict(OBS["targets"][0], assessment={"priority": "High", "track_value": 0.64})]
     assert Observation.from_dict(obs).targets[0].track_value == 0.64
+
+
+def test_target_lighting_fields_optional():
+    from cs2c_bridge.protocol import Target
+    t = Target.from_dict({"target": "B-01", "candidates": []})
+    assert t.sunlit is None and t.sun_excluded == []
+    t = Target.from_dict({"target": "B-01", "sunlit": False, "sun_excluded": ["T2-0301"], "candidates": []})
+    assert t.sunlit is False and t.sun_excluded == ["T2-0301"]
